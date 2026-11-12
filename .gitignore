@@ -1,0 +1,12 @@
+.gradle/
+build/
+out/
+.idea/
+*.iml
+.DS_Store
+# d4m files written by local runs (from part 2)
+data/
+# the kubeconfig of the kind cluster (part 3)
+deploy/kind/kubeconfig
+# lock files of an open PowerPoint or Word
+~$*

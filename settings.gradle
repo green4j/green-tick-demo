@@ -1,0 +1,13 @@
+rootProject.name = 'green-tick-demo'
+
+// One module per service; tick-schema holds the messages of the streams, shared by all of them.
+include(
+        'tick-schema',
+        'tick-meta',
+        'tick-connector',
+        'tick-aggregator',
+        'tick-stream',
+        'tick-query',
+        'tick-eod',
+        'tick-operator'
+)

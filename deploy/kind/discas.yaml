@@ -1,0 +1,10 @@
+# The discas cluster of the live settings, and later of the end-of-day pipelines; a resource of its own, which
+# outlives any platform: kubectl apply -f deploy/kind/discas.yaml
+apiVersion: tick.green4j.github.io/v1
+kind: Discas
+metadata:
+  name: discas
+spec:
+  image: green4j/discas:0.0.5
+  nodes: 3
+  nodePort: 30085      # the HTTP agent, on localhost:8500

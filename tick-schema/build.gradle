@@ -1,0 +1,15 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    api("org.finos.timebase-ce:timebase-client:$timebaseVersion") {
+        exclude group: 'com.sun.xml.bind' // the old JAXB it brings does not work on Java 21
+    }
+    api 'javax.xml.bind:jaxb-api:2.3.1'
+    api "com.epam.deltix:dfp:$dfpVersion" // prices are Decimal64
+    api "io.github.green4j:discas-client:$discasVersion" // live settings, from part 3
+    runtimeOnly 'org.glassfish.jaxb:jaxb-runtime:2.3.8'
+    // a dependency of the client logs through SLF4J; keep it quiet
+    runtimeOnly 'org.slf4j:slf4j-nop:1.7.36'
+}

@@ -1,0 +1,48 @@
+def projectVersion = file('version.txt').text.trim()
+
+// The TimeBase client on Java 21
+ext.timebaseJvmArgs = [
+        '--add-opens=java.base/sun.nio.ch=ALL-UNNAMED',
+        '--add-opens=java.base/java.io=ALL-UNNAMED',
+        '--add-opens=java.base/java.lang=ALL-UNNAMED',
+        '--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED',
+]
+// d4m on Java 21
+ext.d4mJvmArgs = [
+        '--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED',
+        '--add-opens=java.base/java.nio=ALL-UNNAMED',
+]
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'io.github.green4j.tick'
+    version = projectVersion
+
+    repositories {
+        mavenCentral()
+        mavenLocal()  // to try a library snapshot in a demo before it is released
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-Xlint:all', '-Werror']
+    }
+
+    dependencies {
+        testImplementation platform("org.junit:junit-bom:$jupiterVersion")
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    test {
+        useJUnitPlatform()
+        jvmArgs timebaseJvmArgs
+    }
+}

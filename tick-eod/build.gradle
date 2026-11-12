@@ -1,0 +1,12 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':tick-schema')
+}
+
+application {
+    mainClass = 'io.github.green4j.tick.eod.TickEod'
+    applicationDefaultJvmArgs = timebaseJvmArgs
+}

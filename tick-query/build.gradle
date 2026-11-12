@@ -1,0 +1,20 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':tick-schema')
+    implementation "io.github.green4j:d4m-kv:$d4mVersion"
+    implementation "io.github.green4j:d4m-sequence:$d4mVersion"
+    implementation "io.github.green4j:newa-rest:$newaVersion"
+    implementation "io.github.green4j:green-jelly:$greenJellyVersion"
+}
+
+application {
+    mainClass = 'io.github.green4j.tick.query.TickQuery'
+    applicationDefaultJvmArgs = timebaseJvmArgs + d4mJvmArgs
+}
+
+test {
+    jvmArgs d4mJvmArgs
+}

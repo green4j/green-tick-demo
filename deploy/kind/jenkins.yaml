@@ -1,0 +1,239 @@
+# Two Jenkins controllers, one per "data centre", each in its namespace and separate from the platform; the same
+# jobs on both, coordinated by piplex through the discas cluster: kubectl apply -f deploy/kind/jenkins.yaml
+# In Configuration as Code, ^${...} is a literal ${...}: the pipelines get it as written.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jenkins-a
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: casc
+  namespace: jenkins-a
+data:
+  jenkins.yaml: |
+    jenkins:
+      systemMessage: "green-tick end of day, data centre A (jenkins-a)"
+      numExecutors: 2
+      authorizationStrategy: unsecured
+    unclassified:
+      location:
+        url: "http://localhost:8086/"
+      piplex:
+        ownerId: "dc-a"                  # this controller
+        environment: "demo"                 # every key under piplex/demo/
+        nodes: "0=discas-0.discas.default.svc.cluster.local:7002,1=discas-1.discas.default.svc.cluster.local:7002,2=discas-2.discas.default.svc.cluster.local:7002"
+    jobs:
+      - script: |
+          pipelineJob('eod') {
+            description('End of day: the bars of a date into the history, once, on whichever controller gets the lease')
+            parameters { stringParam('BUSINESS_DATE', '', 'yyyy-MM-dd; today by default') }
+            definition {
+              cps {
+                sandbox(true)
+                script('''
+                  def day = params.BUSINESS_DATE
+                  if (!day) {
+                    node { day = sh(returnStdout: true, script: 'date -u +%F').trim() }
+                  }
+                  // one build at a time across the controllers; none for a date already done
+                  piplexExclusive(key: 'eod', generation: day, completedWhen: 'eod/done') {
+                    node {
+                      // TickEod writes under a write lock of TimeBase: a writer that lost the lease cannot interleave
+                      withEnv(["DAY=^${day}"]) {
+                        sh '/opt/green-tick/tick-eod/bin/tick-eod'
+                      }
+                    }
+                    piplexPublish key: 'eod/done', generation: day   // inside the lease
+                  }
+                '''.stripIndent())
+              }
+            }
+          }
+          pipelineJob('report') {
+            description('A consumer: waits for the end of day of a date, holding no executor')
+            parameters { stringParam('BUSINESS_DATE', '', 'yyyy-MM-dd; today by default') }
+            definition {
+              cps {
+                sandbox(true)
+                script('''
+                  def day = params.BUSINESS_DATE
+                  if (!day) {
+                    node { day = sh(returnStdout: true, script: 'date -u +%F').trim() }
+                  }
+                  piplexAwait key: 'eod/done', generation: day, timeout: '30m'
+                  echo "The bars of ^${day} are in the history"
+                '''.stripIndent())
+              }
+            }
+          }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins
+  namespace: jenkins-a
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: jenkins}
+  template:
+    metadata:
+      labels: {app: jenkins}
+    spec:
+      containers:
+        - name: jenkins
+          image: green-tick-jenkins:dev
+          env:
+            - name: JAVA_OPTS   # a demo: no setup wizard, no CSRF crumbs for curl
+              value: >-
+                -Xmx512m -Djenkins.install.runSetupWizard=false
+                -Dhudson.security.csrf.GlobalCrumbIssuerConfiguration.DISABLE_CSRF_PROTECTION=true
+            - name: CASC_JENKINS_CONFIG
+              value: /var/jenkins_config/jenkins.yaml
+            - name: TIMEBASE_URL   # for TickEod: the platform, in its own namespace
+              value: dxtick://ticks-timebase.default.svc.cluster.local:8011
+            - name: HISTORY_URL
+              value: dxtick://ticks-timebase-history.default.svc.cluster.local:8011
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /login, port: 8080}
+            initialDelaySeconds: 10
+            periodSeconds: 3
+          volumeMounts:
+            - {name: casc, mountPath: /var/jenkins_config}
+      volumes:
+        - name: casc
+          configMap: {name: casc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins
+  namespace: jenkins-a
+spec:
+  type: NodePort
+  selector: {app: jenkins}
+  ports:
+    - {port: 8080, targetPort: 8080, nodePort: 30086}   # localhost:8086
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jenkins-b
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: casc
+  namespace: jenkins-b
+data:
+  jenkins.yaml: |
+    jenkins:
+      systemMessage: "green-tick end of day, data centre B (jenkins-b)"
+      numExecutors: 2
+      authorizationStrategy: unsecured
+    unclassified:
+      location:
+        url: "http://localhost:8087/"
+      piplex:
+        ownerId: "dc-b"                  # this controller
+        environment: "demo"                 # every key under piplex/demo/
+        nodes: "0=discas-0.discas.default.svc.cluster.local:7002,1=discas-1.discas.default.svc.cluster.local:7002,2=discas-2.discas.default.svc.cluster.local:7002"
+    jobs:
+      - script: |
+          pipelineJob('eod') {
+            description('End of day: the bars of a date into the history, once, on whichever controller gets the lease')
+            parameters { stringParam('BUSINESS_DATE', '', 'yyyy-MM-dd; today by default') }
+            definition {
+              cps {
+                sandbox(true)
+                script('''
+                  def day = params.BUSINESS_DATE
+                  if (!day) {
+                    node { day = sh(returnStdout: true, script: 'date -u +%F').trim() }
+                  }
+                  // one build at a time across the controllers; none for a date already done
+                  piplexExclusive(key: 'eod', generation: day, completedWhen: 'eod/done') {
+                    node {
+                      // TickEod writes under a write lock of TimeBase: a writer that lost the lease cannot interleave
+                      withEnv(["DAY=^${day}"]) {
+                        sh '/opt/green-tick/tick-eod/bin/tick-eod'
+                      }
+                    }
+                    piplexPublish key: 'eod/done', generation: day   // inside the lease
+                  }
+                '''.stripIndent())
+              }
+            }
+          }
+          pipelineJob('report') {
+            description('A consumer: waits for the end of day of a date, holding no executor')
+            parameters { stringParam('BUSINESS_DATE', '', 'yyyy-MM-dd; today by default') }
+            definition {
+              cps {
+                sandbox(true)
+                script('''
+                  def day = params.BUSINESS_DATE
+                  if (!day) {
+                    node { day = sh(returnStdout: true, script: 'date -u +%F').trim() }
+                  }
+                  piplexAwait key: 'eod/done', generation: day, timeout: '30m'
+                  echo "The bars of ^${day} are in the history"
+                '''.stripIndent())
+              }
+            }
+          }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins
+  namespace: jenkins-b
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: jenkins}
+  template:
+    metadata:
+      labels: {app: jenkins}
+    spec:
+      containers:
+        - name: jenkins
+          image: green-tick-jenkins:dev
+          env:
+            - name: JAVA_OPTS   # a demo: no setup wizard, no CSRF crumbs for curl
+              value: >-
+                -Xmx512m -Djenkins.install.runSetupWizard=false
+                -Dhudson.security.csrf.GlobalCrumbIssuerConfiguration.DISABLE_CSRF_PROTECTION=true
+            - name: CASC_JENKINS_CONFIG
+              value: /var/jenkins_config/jenkins.yaml
+            - name: TIMEBASE_URL   # for TickEod: the platform, in its own namespace
+              value: dxtick://ticks-timebase.default.svc.cluster.local:8011
+            - name: HISTORY_URL
+              value: dxtick://ticks-timebase-history.default.svc.cluster.local:8011
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /login, port: 8080}
+            initialDelaySeconds: 10
+            periodSeconds: 3
+          volumeMounts:
+            - {name: casc, mountPath: /var/jenkins_config}
+      volumes:
+        - name: casc
+          configMap: {name: casc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins
+  namespace: jenkins-b
+spec:
+  type: NodePort
+  selector: {app: jenkins}
+  ports:
+    - {port: 8080, targetPort: 8080, nodePort: 30087}   # localhost:8087

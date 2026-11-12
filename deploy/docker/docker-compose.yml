@@ -1,0 +1,30 @@
+# The two TimeBases:         docker compose -f deploy/docker/docker-compose.yml up -d
+# The TimeBase shell:        docker compose -f deploy/docker/docker-compose.yml run --rm tickdb
+#   ==> set db dxtick://timebase:8011
+#   ==> open ro
+#   ==> select * from reverse("bbo-2026-11-12") where symbol == 'ACME' limit 10
+services:
+  timebase:
+    image: finos/timebase-ce-server:6.2.34-java17
+    ports:
+      - "8011:8011"
+    volumes:
+      - timebase-home:/timebase-home
+
+  timebase-history: # the closed days, instead of object storage
+    image: finos/timebase-ce-server:6.2.34-java17
+    ports:
+      - "8012:8011"
+    volumes:
+      - timebase-history:/timebase-home
+
+  tickdb:
+    image: finos/timebase-ce-client:6.2.34
+    profiles: ["tools"]
+    entrypoint: /timebase-client/bin/tickdb.sh
+    stdin_open: true
+    tty: true
+
+volumes:
+  timebase-home:
+  timebase-history:

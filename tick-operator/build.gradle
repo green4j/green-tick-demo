@@ -1,0 +1,12 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation "io.github.green4j:kjucon-all:$kjuconVersion"
+    runtimeOnly "org.slf4j:slf4j-nop:$slf4jVersion" // fabric8 logs through SLF4J; kjucon reports on its own
+}
+
+application {
+    mainClass = 'io.github.green4j.tick.operator.TickOperator'
+}

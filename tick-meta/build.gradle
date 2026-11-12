@@ -1,0 +1,12 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation "io.github.green4j:newa-rest:$newaVersion"
+    implementation "io.github.green4j:green-jelly:$greenJellyVersion"
+}
+
+application {
+    mainClass = 'io.github.green4j.tick.meta.TickMeta'
+}

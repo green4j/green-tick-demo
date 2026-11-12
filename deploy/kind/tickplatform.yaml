@@ -1,0 +1,11 @@
+# The whole platform: kubectl apply -f deploy/kind/tickplatform.yaml
+apiVersion: tick.green4j.github.io/v1
+kind: TickPlatform
+metadata:
+  name: ticks
+spec:
+  image: green-tick:dev
+  markets: [COBX, TTNX]
+  rate: 20
+  # the live settings: ticks/config/rate and ticks/config/release-delay-ms in this discas cluster
+  discas: 0=discas-0.discas:7002,1=discas-1.discas:7002,2=discas-2.discas:7002
