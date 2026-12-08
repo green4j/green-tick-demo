@@ -10,14 +10,9 @@ dependencies {
     implementation "io.github.green4j:green-jelly:$greenJellyVersion"
 }
 
-// TODO remove with newa 0.5.2 (https://github.com/green4j/newa/pull/13): in 0.5.1 a chunked response is copied
-//  out of its buffer after the buffer may have been shrunk, and the chunk then goes out as zeros. A window this
-//  long keeps the buffers from ever shrinking.
-ext.newaJvmArgs = ['-Dnewa.rest.bufferObservationWindowMillis=2147483647']
-
 application {
     mainClass = 'io.github.green4j.tick.query.TickQuery'
-    applicationDefaultJvmArgs = timebaseJvmArgs + d4mJvmArgs + newaJvmArgs
+    applicationDefaultJvmArgs = timebaseJvmArgs + d4mJvmArgs
 }
 
 test {
